@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+.env.*
+!.env.example
+storage/originals/*
+storage/derived/*
+storage/reports/*
+!storage/**/.gitkeep
+node_modules/
+.next/
+.pytest_cache/
+storage/tmp/*
