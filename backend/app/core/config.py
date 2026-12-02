@@ -30,6 +30,8 @@ class Settings(BaseSettings):
     storage_root: str = "../storage"
     max_upload_mb: int = Field(50, ge=1, le=500)
     max_files_per_request: int = Field(10, ge=1, le=50)
+    worker_mode: Literal["inline", "off"] = "inline"
+    worker_poll_seconds: float = Field(2.0, ge=0.2, le=60)
 
     @property
     def max_upload_bytes(self) -> int:

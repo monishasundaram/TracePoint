@@ -2,6 +2,7 @@ import logging
 import re
 import time
 import uuid
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -13,6 +14,7 @@ from app.core.config import get_settings
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.ratelimit import limiter
+from app.services.worker import start_worker_thread
 
 logger = logging.getLogger("tracepoint.http")
 _REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9\-]{8,64}$")
@@ -22,11 +24,23 @@ def create_app() -> FastAPI:
     settings = get_settings()
     configure_logging(settings.log_level)
 
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        handle = None
+        if settings.worker_mode == "inline" and settings.environment != "test":
+            handle = start_worker_thread()
+        try:
+            yield
+        finally:
+            if handle is not None:
+                handle.stop()
+
     app = FastAPI(
         title="TRACEPOINT API",
-        version="0.2.0",
+        version="0.3.0",
         description="AI-powered digital forensics & investigation intelligence platform. "
         "Use POST /api/v1/auth/login, copy the access_token, then click Authorize.",
+        lifespan=lifespan,
     )
     app.state.limiter = limiter
     register_exception_handlers(app)

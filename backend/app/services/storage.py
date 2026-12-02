@@ -3,6 +3,7 @@
 Layout under STORAGE_ROOT:
     tmp/                                   in-flight uploads (*.part)
     originals/<investigation_uuid>/<aa>/<sha256>    write-once originals
+    derived/<investigation>/<evidence>/<job>/<name> regenerable artifacts (previews)
 
 Disk paths are built only from UUIDs and hex digests, never from user-supplied names, so
 path traversal is structurally impossible; resolve() adds a defence-in-depth check anyway.
@@ -15,11 +16,13 @@ import hashlib
 import os
 import re
 import stat
+import time
 import uuid
 from functools import lru_cache
 from pathlib import Path
 
 _HEX64 = re.compile(r"^[0-9a-f]{64}$")
+_SAFE_NAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}$")
 _CHUNK = 1024 * 1024
 
 
@@ -41,6 +44,14 @@ class LocalStorage:
         if not _HEX64.match(sha256):
             raise StorageError("invalid sha256 digest")
         return f"originals/{investigation_id}/{sha256[:2]}/{sha256}"
+
+    @staticmethod
+    def derived_key(
+        investigation_id: uuid.UUID, evidence_id: uuid.UUID, job_id: uuid.UUID, name: str
+    ) -> str:
+        if not _SAFE_NAME.match(name):
+            raise StorageError("invalid derived file name")
+        return f"derived/{investigation_id}/{evidence_id}/{job_id}/{name}"
 
     def resolve(self, key: str) -> Path:
         path = (self.root / key).resolve()
@@ -89,6 +100,33 @@ class LocalStorage:
             path.unlink(missing_ok=True)
         except OSError:
             pass
+
+    def write_derived(self, key: str, data: bytes) -> None:
+        """Derived artifacts (previews etc.) are regenerable and live apart from originals."""
+        path = self.resolve(key)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        partial = path.with_name(path.name + ".part")
+        partial.write_bytes(data)
+        os.replace(partial, path)
+
+    def delete_derived(self, key: str) -> None:
+        try:
+            self.resolve(key).unlink(missing_ok=True)
+        except OSError:
+            pass
+
+    def sweep_temp(self, max_age_seconds: int) -> int:
+        """Remove abandoned in-flight uploads (for example after a crash). Returns the count."""
+        removed = 0
+        cutoff = time.time() - max_age_seconds
+        for path in self.tmp_dir.glob("*.part"):
+            try:
+                if path.stat().st_mtime < cutoff:
+                    path.unlink()
+                    removed += 1
+            except OSError:
+                pass
+        return removed
 
     def hash_file(self, key: str) -> tuple[str, int]:
         """Streaming SHA-256 of a stored blob. Raises FileNotFoundError if absent."""

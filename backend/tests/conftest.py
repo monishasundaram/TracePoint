@@ -15,6 +15,7 @@ os.environ.setdefault("SECRET_KEY", "test-secret-key-0123456789abcdef0123456789a
 import tempfile  # noqa: E402
 
 os.environ["STORAGE_ROOT"] = tempfile.mkdtemp(prefix="tracepoint_test_storage_") 
+os.environ["WORKER_MODE"] = "off"
 
 import pytest  # noqa: E402
 from alembic import command  # noqa: E402
