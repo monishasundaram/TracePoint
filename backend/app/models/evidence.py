@@ -168,7 +168,7 @@ class EvidenceProcessingJob(Base):
     locked_by: Mapped[str | None] = mapped_column(Text)
     locked_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
     queued_at: Mapped[datetime] = mapped_column(
-        TIMESTAMP(timezone=True), server_default=text("now()"), nullable=False
+    TIMESTAMP(timezone=True), server_default=text("clock_timestamp()"), nullable=False
     )
     started_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
