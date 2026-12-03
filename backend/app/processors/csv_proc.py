@@ -134,3 +134,7 @@ class CsvProcessor:
         builder.finish(result, ns)
         result.summary = {"rows": data_rows, "columns": len(names), "chunks": len(result.chunks)}
         return result
+
+# Public aliases: event extraction must name and parse columns exactly as analysis did.
+unique_names = _unique_names
+sniff_dialect = _sniff
