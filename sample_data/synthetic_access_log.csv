@@ -1,0 +1,5 @@
+timestamp,actor,action,remote_ip,device
+2026-01-02T03:04:05Z,analyst-a,login,203.0.113.18,workstation-7
+2026-01-02T03:05:10Z,analyst-b,file_read,203.0.113.18,workstation-7
+2026-01-02T03:06:20Z,analyst-a,logout,203.0.113.18,workstation-7
+2026-01-02T04:12:00Z,reviewer-c,login,198.51.100.44,workstation-9

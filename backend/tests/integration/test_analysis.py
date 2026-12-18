@@ -109,7 +109,7 @@ def test_ambiguous_dates_require_an_explicit_date_order(new_user, db_session):
     assert any("time zone" in n for n in ok.json()["notes"])  # naive timestamps: UTC assumption is disclosed
 
 
-def test_json_record_path_mapping_and_txt_mapping_not_supported(new_user, db_session):
+def test_json_record_path_mapping_and_txt_mapping_needs_a_detected_pattern(new_user, db_session):
     a = new_user("json@example.com")
     inv = make_case(a)
     base = f"{API}/investigations/{inv}"
@@ -125,7 +125,7 @@ def test_json_record_path_mapping_and_txt_mapping_not_supported(new_user, db_ses
     assert a.put(map_url, json={"timestamp_field": "timestamp", "record_path": "/nope"}).status_code == 422
 
     r = a.put(f"{base}/evidence/{txt['id']}/mapping", json={"timestamp_field": "x"})
-    assert r.status_code == 422 and r.json()["error"]["code"] == "MAPPING_NOT_SUPPORTED"
+    assert r.status_code == 422 and r.json()["error"]["code"] == "VALIDATION_ERROR"  # no timestamp pattern was detected in this text
 
 
 def test_image_metadata_and_safe_preview(new_user, db_session):

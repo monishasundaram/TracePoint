@@ -1,6 +1,6 @@
 # TRACEPOINT — Database Schema (PostgreSQL 16)
 
-Status: **design only.** Becomes SQLAlchemy models + Alembic migration `0001_initial` in Phase 2/3. If implementation forces a change, this file is updated in the same commit.
+Status: **design baseline; implementation is tracked milestone-by-milestone in `DEVELOPMENT_PLAN.md`.** The schema is implemented through ordered Alembic migrations. If implementation forces a change, this file is updated in the same commit.
 
 Conventions
 - Primary keys: `uuid` (default `gen_random_uuid()`), except per-scope chain tables which also carry a `seq`.
@@ -291,8 +291,10 @@ findings
   status finding_status NOT NULL DEFAULT 'draft'
   confidence confidence_level NOT NULL DEFAULT 'undetermined'
   limitations text NOT NULL DEFAULT ''
-  author_id uuid FK users, created_at, updated_at
+  author_id uuid FK users, search_vector tsvector (generated), created_at, updated_at
+  CHECK (finding_no >= 1), title length 3..200
   CHECK (status NOT IN ('under_review','confirmed') OR confidence <> 'undetermined')
+  INDEX (investigation_id, created_at), INDEX (investigation_id, status), GIN (search_vector)
 
 finding_links                                               -- supporting table (D5): provenance
   finding_id uuid FK findings ON DELETE CASCADE
@@ -300,7 +302,7 @@ finding_links                                               -- supporting table 
   target_id  uuid NOT NULL
   observation text NOT NULL DEFAULT ''
   PRIMARY KEY (finding_id, link_type, target_id)
-  -- service rule: a finding cannot move to 'confirmed' without ≥ 1 link
+  -- service rule: targets must belong to the same investigation; confirmed findings retain ≥ 1 link
 
 investigation_notes
   id uuid PK, investigation_id uuid FK, author_id uuid FK users,
@@ -355,9 +357,13 @@ reports
   title text NOT NULL, storage_key text NOT NULL
   sha256 char(64) NOT NULL, size_bytes bigint NOT NULL
   parameters jsonb NOT NULL                        -- which sections, filters
-  source_snapshot jsonb NOT NULL                   -- row counts, custody chain head (seq, hash), audit chain head, integrity summary at generation time
+  source_snapshot jsonb NOT NULL                   -- row counts, integrity summary, and both verified chain heads at generation time
   generated_at timestamptz NOT NULL DEFAULT now()
+  CHECK (size_bytes > 0), CHECK (sha256 is 64 lowercase hex characters)
+  INDEX (investigation_id, generated_at)
 ```
+
+Generated PDFs use a UUID-derived key under `reports/<investigation_uuid>/<report_uuid>.pdf`, never a user-supplied path. The report row, `REPORT_GENERATED` audit/custody entries, per-evidence `REPORT_INCLUDED` custody entries, source snapshot, and PDF digest are written as one transaction. The PDF is removed if generation or commit fails; downloads re-hash the file before serving it.
 
 ## 17. AI
 

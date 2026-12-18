@@ -203,12 +203,12 @@ def get_columns(db: Session, inv_id: uuid.UUID, evidence_id: uuid.UUID) -> dict[
         paths = meta.get(("json", "record_path_candidates"), [])
     elif kind == "txt":
         candidates = meta.get(("text", "timestamp_patterns"), [])
-        notes.append("Timestamps in text files are configured when events are extracted (timeline phase).")
+        notes.append("For text evidence, choose one of the detected timestamp patterns as the timestamp field.")
     if job is None:
         notes.append("This evidence has not been analysed yet.")
     return {
         "evidence_id": ev.id, "detected_type": ev.detected_type, "analysed": job is not None,
-        "mapping_supported": kind in ("csv", "json"), "columns": columns,
+        "mapping_supported": kind in ("csv", "json", "txt"), "columns": columns,
         "timestamp_candidates": candidates, "record_path_candidates": paths,
         "current_mapping": (ev.processing_config or {}).get("event_mapping"), "notes": notes,
     }
@@ -239,11 +239,10 @@ def set_mapping(
     if ev is None:
         raise not_found("Evidence not found")
     kind = ev.detected_type.value
-    if kind not in ("csv", "json"):
+    if kind not in ("csv", "json", "txt"):
         raise AppError(
             "MAPPING_NOT_SUPPORTED",
-            "Timestamp mapping is available for CSV and JSON evidence. Text files are configured "
-            "when events are extracted.", 422,
+            "Timestamp mapping is available for CSV, JSON and text evidence.", 422,
         )
     job = _latest_analysis_job(db, ev.id)
     if job is None:
@@ -256,6 +255,21 @@ def set_mapping(
         candidate_key, dotted = "column", False
         if mapping.record_path is not None:
             raise _bad_field("record_path", "record_path applies to JSON evidence only")
+    elif kind == "txt":
+        # For text evidence the "field" is the detected timestamp pattern (iso8601, syslog_no_year, ...).
+        patterns = meta.get(("text", "timestamp_patterns"), [])
+        candidates = [
+            {"kind": p["kind"], "ambiguous": p["kind"] in ("syslog_no_year", "slash_date_time"),
+             "timezone_info": "explicit" if p["kind"] == "epoch_seconds_prefix" else "none"}
+            for p in patterns
+        ]
+        known = {p["kind"] for p in patterns}
+        candidate_key, dotted = "kind", False
+        for label, given in (("title_field", mapping.title_field),
+                             ("description_fields", mapping.description_fields),
+                             ("record_path", mapping.record_path)):
+            if given:
+                raise _bad_field(label, f"{label} does not apply to text evidence")
     else:
         candidates = meta.get(("json", "timestamp_candidates"), [])
         known = {k["key"] for k in meta.get(("json", "record_keys"), [])} | {c["field"] for c in candidates}
@@ -279,7 +293,11 @@ def set_mapping(
                      "looked like dates). Check that it is the right one.")
     else:
         if candidate["kind"] == "syslog_no_year":
-            notes.append("These timestamps carry no year; a year will have to be supplied when events are extracted.")
+            if mapping.assume_year is None:
+                raise _bad_field(
+                    "assume_year",
+                    "assume_year is required: these timestamps record no year (for example syslog lines).",
+                )
         elif candidate["ambiguous"] and mapping.date_order is None:
             raise _bad_field(
                 "date_order",
@@ -288,7 +306,7 @@ def set_mapping(
             )
     is_epoch = candidate is not None and candidate["kind"].startswith("epoch")
     if not is_epoch and mapping.timezone is None and (candidate is None or candidate["timezone_info"] != "explicit"):
-        notes.append("The timestamps carry no time zone. UTC will be assumed and flagged on every extracted event.")
+        notes.append("Timestamps without a time zone in the data will be treated as UTC and flagged on every extracted event.")
 
     config = dict(ev.processing_config or {})
     config["event_mapping"] = mapping.model_dump()

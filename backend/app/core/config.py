@@ -33,6 +33,15 @@ class Settings(BaseSettings):
     worker_mode: Literal["inline", "off"] = "inline"
     worker_poll_seconds: float = Field(2.0, ge=0.2, le=60)
 
+    assistant_provider: Literal["anthropic", "openai_compat"] | None = None
+    anthropic_api_key: str | None = None
+    anthropic_model: str = "claude-3-5-haiku-latest"
+    anthropic_base_url: str = "https://api.anthropic.com"
+    openai_compat_api_key: str | None = None
+    openai_compat_model: str = "gpt-4o-mini"
+    openai_compat_base_url: str = "https://api.openai.com/v1"
+    assistant_timeout_seconds: float = Field(30.0, ge=1, le=90)
+
     @property
     def max_upload_bytes(self) -> int:
         return self.max_upload_mb * 1024 * 1024
@@ -54,6 +63,15 @@ class Settings(BaseSettings):
         if self.environment == "production" and "change-me" in self.secret_key.lower():
             raise ValueError("SECRET_KEY must be replaced with a random value in production")
         return self
+
+
+def normalize_database_url(url: str) -> str:
+    """Use the installed psycopg v3 driver for provider-style PostgreSQL URLs."""
+    if url.startswith("postgres://"):
+        return "postgresql+psycopg://" + url[len("postgres://"):]
+    if url.startswith("postgresql://"):
+        return "postgresql+psycopg://" + url[len("postgresql://"):]
+    return url
 
 
 @lru_cache

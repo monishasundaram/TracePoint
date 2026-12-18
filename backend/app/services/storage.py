@@ -53,6 +53,11 @@ class LocalStorage:
             raise StorageError("invalid derived file name")
         return f"derived/{investigation_id}/{evidence_id}/{job_id}/{name}"
 
+    @staticmethod
+    def report_key(investigation_id: uuid.UUID, report_id: uuid.UUID) -> str:
+        """Stable report path from trusted UUIDs; never includes a user-supplied title."""
+        return f"reports/{investigation_id}/{report_id}.pdf"
+
     def resolve(self, key: str) -> Path:
         path = (self.root / key).resolve()
         if not path.is_relative_to(self.root):

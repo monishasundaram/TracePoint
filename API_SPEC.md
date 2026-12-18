@@ -126,6 +126,8 @@ Assistant response shape:
 | PUT | `/investigations/{id}/findings/{fid}/links` | M | Replace links with per-link `observation`. |
 | POST | `/investigations/{id}/findings/{fid}/status` | M | Transition rules enforced (e.g. `confirmed` requires ≥ 1 link and confidence ≠ `undetermined`). |
 
+Create accepts `{title, category?, summary, confidence?, limitations?}`; new findings start in `draft`. Patch accepts those editable fields. Link replacement accepts `{links:[{link_type,target_id,observation?}]}` where `link_type` is `evidence|event|entity|relationship`. Every target is verified to belong to the same investigation; foreign or missing targets return `404`. A finding under review or confirmed must have determined confidence; confirmation additionally requires at least one source link. Only the documented status transitions are allowed. Mutations are audited.
+
 ## Custody, integrity, audit (Module 8)
 
 | Method | Path | Who | Notes |
@@ -146,14 +148,21 @@ Assistant response shape:
 | GET | `/investigations/{id}/reports` | M | |
 | GET | `/investigations/{id}/reports/{rid}/download` | M | `application/pdf`, re-hashes file and compares with stored `sha256` before serving. |
 
+Report creation accepts `{title?,sections?,date_from?,date_to?}`. Date filters must include an explicit timezone offset and apply to parsed timeline events; undated or non-parsed events remain visible. Empty `sections` means all 15 sections, in canonical order:
+
+`case_overview`, `executive_summary`, `scope_methodology`, `evidence_inventory`, `integrity_status`, `processing_history`, `timeline`, `timeline_quality`, `entity_index`, `relationship_analysis`, `findings_register`, `finding_provenance`, `investigator_notes`, `custody_history`, `audit_and_limitations`.
+
+The response contains report UUID, title, PDF SHA-256 and size, request parameters, and a `source_snapshot` with database row counts plus custody/audit validity, sequence, and head hash. Generation locks both append-only chains through PDF creation and the database commit; the PDF embeds these generation-time heads. Later download activity does not alter the snapshot. Missing or hash-mismatched PDFs are not served.
+
 ## Dashboard and admin
 
 | Method | Path | Who | Notes |
 |---|---|---|---|
-| GET | `/dashboard/summary` | I | Computed only over investigations the caller belongs to: totals, active, evidence counts, processed, pending jobs, integrity breakdown. |
-| GET | `/dashboard/activity` | I | Recent audit/custody activity, recent findings, evidence-type distribution, activity-by-day series. |
-| POST | `/admin/demo/seed` · `/admin/demo/reset` | A | Seeds / safely resets **only** investigations flagged `is_synthetic`, in a transaction; refuses if any non-synthetic rows would be touched. Disabled when `ENABLE_DEMO_ENDPOINTS=false`. |
+| GET | `/dashboard/summary` | I | Membership-scoped totals: investigations (total/open/active), evidence, timeline events, and findings. |
+| GET | `/dashboard/activity` | I | Recent audit actions for accessible investigations plus a 14-day UTC activity-count series. |
 | GET | `/health` | public | Liveness + DB check; no version or config disclosure. |
+
+Synthetic sample seeding is intentionally a local CLI workflow, not a public HTTP route: `python -m scripts.seed_demo` imports the fictional `sample_data/` fixture through authenticated APIs. `python -m scripts.reset_demo --apply` archives and soft-deletes only rows explicitly flagged `is_synthetic`; it retains dependent records and files.
 
 ## Cross-cutting requirements (verified by tests)
 1. Every route under `/investigations/{id}/…` depends on `require_membership`; a test walks the router table and fails otherwise.

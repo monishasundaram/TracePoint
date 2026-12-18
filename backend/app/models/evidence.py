@@ -52,6 +52,7 @@ class JobKind(str, enum.Enum):
     analyze = "analyze"
     reprocess = "reprocess"
     verify_hash = "verify_hash"
+    extract_events = "extract_events"
 
 
 class JobStatus(str, enum.Enum):

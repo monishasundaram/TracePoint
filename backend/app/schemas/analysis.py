@@ -73,6 +73,7 @@ class EventMapping(BaseModel):
     timezone: str | None = Field(None, max_length=64)
     date_order: Literal["dmy", "mdy", "ymd"] | None = None
     epoch_unit: Literal["s", "ms"] | None = None
+    assume_year: int | None = Field(None, ge=1900, le=2200)  # supplies the year for syslog-style timestamps
     title_field: str | None = Field(None, max_length=200)
     description_fields: list[str] = Field(default_factory=list, max_length=20)
     record_path: str | None = Field(None, max_length=200)  # JSON only: "/<top-level key>"

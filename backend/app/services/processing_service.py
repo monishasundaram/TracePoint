@@ -53,7 +53,7 @@ def claim_next_job(db: Session, worker_id: str) -> uuid.UUID | None:
     job.attempts += 1
     job.error_code = None
     job.error_message = None
-    if job.kind != JobKind.verify_hash:
+    if job.kind in _ANALYSIS_KINDS:
         db.get(Evidence, job.evidence_id).status = EvidenceStatus.processing
     db.commit()
     return job.id
@@ -111,7 +111,7 @@ def recover_stale_jobs(
             job.locked_by = None
             job.locked_at = None
             job.started_at = None
-            if job.kind != JobKind.verify_hash:
+            if job.kind in _ANALYSIS_KINDS:
                 ev.status = EvidenceStatus.queued
             db.commit()
     return len(jobs)
@@ -125,6 +125,10 @@ def execute_job(db: Session, job_id: uuid.UUID) -> None:
     storage = get_storage()
     if job.kind == JobKind.verify_hash:
         _execute_verify(db, job, ev, actor_id, storage)
+    elif job.kind == JobKind.extract_events:
+        from app.services.extraction_service import execute_extraction  # lazy: avoids an import cycle
+
+        execute_extraction(db, job, ev, actor_id, storage)
     else:
         _execute_analysis(db, job, ev, actor_id, storage)
 
@@ -265,7 +269,7 @@ def _fail(
     job.error_code = code
     job.error_message = message[:2000]
     job.finished_at = utcnow()
-    if job.kind != JobKind.verify_hash:
+    if job.kind in _ANALYSIS_KINDS:
         ev.status = EvidenceStatus.unsupported if unsupported else EvidenceStatus.failed
     db.flush()
     details: dict[str, Any] = {
