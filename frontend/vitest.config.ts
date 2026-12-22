@@ -3,7 +3,7 @@ import path from 'node:path';
 
 export default defineConfig({
   resolve: { alias: { '@': path.resolve(__dirname, '.') } },
-  esbuild: { jsx: 'automatic' },
+  oxc: { jsx: { runtime: 'automatic' } },
   test: {
     include: ['tests/**/*.{test,spec}.{js,ts,jsx,tsx}'],
     environment: 'jsdom',
