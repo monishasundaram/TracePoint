@@ -1,54 +1,123 @@
-# TRACEPOINT
+<div align="center">
 
-TRACEPOINT is a local-first, evidence-centric digital investigations workspace. It combines a FastAPI API and PostgreSQL database with a plain local Next.js application. Evidence is uploaded as an original, hashed, and processed into derived records; timelines, relationships, findings, provenance and PDF reports are scoped to investigation membership.
+# 🔎 TRACEPOINT
 
-This repository is a development project, not a validated forensic appliance. AI responses are assistive, heuristic relationships are not proof, and the documented limitations below apply.
+### Evidence-centric digital investigation workspace
 
-## Features
+*Upload evidence, verify it has not changed, trace every finding to its source, and export a report.*
 
-- Registration/login with short-lived access tokens and rotating HTTP-only refresh cookies.
-- Membership-protected investigations, evidence uploads with SHA-256, processing jobs, metadata and extracted text.
-- Timestamp mapping, normalized event timelines, provenance locators and source inspection.
-- Entity and relationship graph; inferred links remain proposed until reviewed.
-- Investigation-scoped search/assistant with validated citations; search-only mode works without a provider key.
-- Custody and audit hash-chain verification, findings with source links, and generated PDFs whose stored hash is checked at download.
-- Local Next.js pages consume the real API. The frontend does not manufacture sample records or store access tokens persistently.
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/API-FastAPI-009688?logo=fastapi&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
+![Next.js](https://img.shields.io/badge/Next.js-15-000000?logo=next.js&logoColor=white)
+![React](https://img.shields.io/badge/React-19-149ECA?logo=react&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-259%20backend%20%7C%207%20frontend%20%7C%204%20e2e-2EA043)
+![Data](https://img.shields.io/badge/data-synthetic%20only-orange)
+![License](https://img.shields.io/badge/license-MIT-blue)
 
-## Requirements
+<img src="docs/images/dashboard.png" alt="TRACEPOINT dashboard with investigation totals and recent audited activity" width="900" />
 
-- Python 3.12, PostgreSQL 14 or later, and Node.js 20 or later.
-- A local PostgreSQL role/database; a default development example is in `backend/.env.example`.
+</div>
+
+> Development project, not a validated forensic appliance. AI output is assistive and inferred relationships are not proof. Use synthetic data only.
+
+## Contents
+
+[Problem](#-problem) · [Solution](#-solution) · [Features](#-features) · [Screenshots](#-screenshots) · [Architecture](#%EF%B8%8F-architecture) · [Tech stack](#-tech-stack) · [Setup](#local-setup-windows-powershell) · [Tests](#tests) · [Limitations](#known-limitations) · [Roadmap](#-roadmap)
+
+## 📌 Problem
+
+Investigators often spread evidence across folders, spreadsheets and notes. It then becomes hard to show where a conclusion came from, or whether a file changed after it was collected.
+
+## 💡 Solution
+
+TRACEPOINT keeps each case in one place. Originals are stored with their SHA-256 hash, derived records point back to their source, and custody and audit entries are linked in hash chains.
+
+## ✨ Features
+
+| Area | What you get |
+|---|---|
+| 🔐 Access | Argon2 passwords, account lockout, rotating HTTP-only refresh cookies, members-only cases |
+| 📂 Evidence | PDF, TXT, CSV, JSON/JSONL, JPEG and PNG upload with signature checks and hashing |
+| 🕒 Timeline | Normalized events with source locators; uncertain timestamps are flagged, not guessed |
+| 🕸️ Graph | Entities and relationships; inferred links stay proposed until reviewed |
+| 🤖 Assistant | Case-scoped search with citation checks; works without an API key |
+| 🔗 Integrity | Hash-chained custody and audit logs with tamper detection |
+| 📄 Reports | Findings with provenance and PDF reports hash-checked on download |
+
+## 📸 Screenshots
+
+| Relationship graph | Custody and integrity |
+|---|---|
+| <img src="docs/images/graph.png" alt="Relationship graph of accounts linked to the sample CSV" /> | <img src="docs/images/custody.png" alt="Custody page showing evidence file integrity" /> |
+
+*All screenshots use the synthetic demo case.*
+
+## 🏗️ Architecture
+
+```mermaid
+flowchart LR
+    B[Browser] --> W[Next.js frontend]
+    W -->|/api/v1 proxy| A[FastAPI backend]
+    A --> D[(PostgreSQL)]
+    A --> S[(Evidence and report storage)]
+    A --> J[Inline job worker]
+    A -.optional.-> L[AI provider]
+```
+
+See [ARCHITECTURE.md](ARCHITECTURE.md), [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) and [API_SPEC.md](API_SPEC.md).
+
+## 🧰 Tech stack
+
+| Layer | Tools |
+|---|---|
+| Backend | Python 3.12, FastAPI, SQLAlchemy, Alembic, Pydantic, NetworkX |
+| Database | PostgreSQL 16 |
+| Frontend | Next.js 15, React 19, TypeScript, TanStack Query, React Flow |
+| Testing | pytest, Vitest, Playwright |
+| Deployment config | Render, Vercel |
+
+## 📁 Folder structure
+
+```
+backend/      app/, migrations/, scripts/, tests/
+frontend/     app/, components/, lib/, types/, tests/, e2e/
+sample_data/  synthetic CSV for demos
+docs/images/  screenshots
+render.yaml   backend deployment blueprint
+```
 
 ## Local setup (Windows PowerShell)
 
-1. Create a database and role, then copy `backend/.env.example` to `backend/.env`. Change `DATABASE_URL` to your local PostgreSQL connection and generate a private secret, for example:
+Requirements: Python 3.12, PostgreSQL 16, Node.js 22.
+
+1. Create a database role and a database **owned by that role** (PostgreSQL 15+ needs this for migrations):
+
+   ```powershell
+   psql -U postgres -c "CREATE ROLE tracepoint LOGIN PASSWORD 'choose-a-password';"
+   psql -U postgres -c "CREATE DATABASE tracepoint OWNER tracepoint;"
+   ```
+
+2. Copy `backend/.env.example` to `backend/.env`. Set `DATABASE_URL`, and set `SECRET_KEY` to the output of:
 
    ```powershell
    python -c "import secrets; print(secrets.token_hex(32))"
    ```
 
-   Put the output in `SECRET_KEY`; never commit `.env` or share production values.
-
-2. Create the Python environment, install dependencies, and migrate from `backend/`:
+3. Start the backend:
 
    ```powershell
    cd backend
    py -3.12 -m venv .venv
    .\.venv\Scripts\Activate.ps1
-   python -m pip install -r requirements-dev.txt
+   pip install -r requirements-dev.txt
    alembic upgrade head
-   ```
-
-3. Start the API in one terminal from `backend/`:
-
-   ```powershell
-   .\.venv\Scripts\Activate.ps1
    uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
    ```
 
-   Check `http://127.0.0.1:8000/api/v1/health`; interactive API docs are at `/docs`.
+   Health check: `http://127.0.0.1:8000/api/v1/health`. API docs: `/docs`.
 
-4. In a second terminal, install and start the plain local Next.js app:
+4. In a second terminal, start the frontend and open `http://localhost:3000`:
 
    ```powershell
    cd frontend
@@ -56,28 +125,88 @@ This repository is a development project, not a validated forensic appliance. AI
    npm run dev
    ```
 
-   Open `http://localhost:3000`. The Next.js rewrite proxies `/api/v1/*` to `http://127.0.0.1:8000`. For another API origin, set `TRACEPOINT_API_ORIGIN` in `frontend/.env.local` before starting Next.js.
+## Configuration
 
-For an initial local administrator, use `python -m scripts.create_admin --email you@example.test --name "Your Name"` from `backend/`; its password prompt is interactive. Public registration creates an investigator role, not an administrator.
+| Variable | Purpose |
+|---|---|
+| `DATABASE_URL` | PostgreSQL connection (`postgresql+psycopg://...`) |
+| `SECRET_KEY` | Token signing secret; never commit it |
+| `CORS_ORIGINS` | Allowed frontend origins |
+| `STORAGE_ROOT` | Where originals and reports are stored |
+| `WORKER_MODE` | `inline` runs jobs in the API process |
+| `MAX_UPLOAD_MB` | Upload size limit |
+| `ASSISTANT_PROVIDER` | Optional: `anthropic` or `openai_compat`, plus that provider's key |
+| `TRACEPOINT_API_ORIGIN` | Frontend only: backend origin if not `http://127.0.0.1:8000` |
 
-## Optional synthetic demonstration
+## Accounts and demo data
 
-The fixture at `sample_data/synthetic_access_log.csv` contains fictional actors and RFC 5737 documentation-only IP addresses. With the backend running and an existing user account, run `python -m scripts.seed_demo --email you@example.test` from `backend/`; the password is requested interactively. The seeder adds a clearly synthetic case, evidence, timeline, finding and report. To clean it up, first inspect `python -m scripts.reset_demo` (dry run), then explicitly apply with `python -m scripts.reset_demo --apply`. Reset archives and soft-deletes only rows flagged `is_synthetic=true`; it never hard-deletes evidence or storage files.
+Public registration creates an investigator. To create an administrator, run this from `backend/`:
 
-## Verification and contribution
+```powershell
+python -m scripts.create_admin --email admin@example.com --name "Your Name"
+```
 
-See [TESTING.md](TESTING.md) for backend/frontend checks and integrated acceptance journeys, [CONTRIBUTING.md](CONTRIBUTING.md) for change guidelines, and [DEPLOYMENT.md](DEPLOYMENT.md) for optional self-managed deployment notes. Deployment manifests are examples, not a publication action.
+Use `example.com` for test accounts; addresses ending in `.test` are rejected at login and registration.
+
+To load a synthetic case for an existing account, start the backend and then run:
+
+```powershell
+python -m scripts.seed_demo --email you@example.com
+```
+
+`python -m scripts.reset_demo` previews cleanup; add `--apply` to archive synthetic rows.
+
+## Demo workflow
+
+1. Sign in and open the seeded case.
+2. Review evidence and its integrity status.
+3. Open the timeline and relationship graph.
+4. Search the case from the assistant page.
+5. Review findings, verify custody, and generate a PDF report.
+
+## Tests
+
+Backend tests need a separate database whose name ends in `_test`. See [TESTING.md](TESTING.md).
+
+```powershell
+# backend/
+$env:TEST_DATABASE_URL = "postgresql+psycopg://tracepoint:<password>@localhost:5432/tracepoint_test"
+pytest
+
+# frontend/
+npm run typecheck
+npm test
+npm run build
+npm run e2e    # backend must be running
+```
+
+## Deployment
+
+`render.yaml` (API with a persistent disk) and `frontend/vercel.json` are provided. The PostgreSQL database is created separately. See [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## Known limitations
 
-- Hash chains detect partial edits, not a privileged operator who can recompute an entire chain.
-- Prompt injection through evidence text is mitigated, not eliminated; generated analysis must be reviewed by an investigator.
-- Inferred relationships are rule-based hypotheses. They are not verified evidence and cannot be promoted to a `verified` state.
-- Timestamp strings without an explicit or configured timezone cannot be resolved to a unique instant; uncertainty is reported, not silently corrected.
-- Supported files are PDF, TXT, CSV, JSON/JSONL, JPEG and PNG. Disk images, memory dumps, mailboxes and archives are out of scope.
-- The local filesystem storage backend is not a substitute for a managed evidence vault. A persistent, backed-up disk is required for a server deployment; object storage is not implemented.
-- This project has not been independently security-audited or validated for legal, regulatory, or forensic certification use.
+- The web interface has no controls for timestamp mapping or event extraction, so a timeline for newly uploaded CSV data currently has to be built through the API.
+- The web interface has no controls for adding investigation members; use the API.
+- Browser tests cover sign-in and case creation through the interface; most later steps are tested through the API.
+- Hash chains do not stop a privileged operator from recomputing a whole chain.
+- Prompt injection through evidence text is mitigated, not eliminated.
+- Times without a timezone are reported as uncertain rather than guessed.
+- Pillow 13.0.0 has CVE-2026-137940 (`ImageMath` crash); the application does not use `ImageMath`.
+- Disk images, memory dumps, mailboxes and archives are not supported.
+- No independent security audit or forensic certification.
+
+## 🚀 Roadmap
+
+- Timestamp mapping and event extraction from the evidence page.
+- Member management screen.
+- Readable timeline and case overview in place of raw fields.
+- Browser tests for upload, timeline, graph, assistant and reports.
+
+## 👩‍💻 Author
+
+**Monisha S** · [GitHub](https://github.com/monishasundaram) · [Portfolio](https://monisha-pf.netlify.app) · [LinkedIn](https://linkedin.com/in/monisha-sundaram)
 
 ## License
 
-MIT; see [LICENSE](LICENSE).
+MADE FOR EDUCATIONAL PURPOSE.
