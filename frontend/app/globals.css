@@ -33,3 +33,11 @@ tbody tr:hover{background:#151c27}
 .builder{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));align-items:end}
 .builder label{display:grid;gap:4px;color:var(--muted)}
 .builder input{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:8px}
+.timeline{list-style:none;margin:0;padding:0}
+.timeline li{display:grid;grid-template-columns:130px minmax(0,1fr);gap:16px}
+.timeline time{text-align:right;padding-top:10px;color:var(--muted);font-size:12px}
+.timeline time b{display:block;color:var(--text);font-size:13px;font-variant-numeric:tabular-nums}
+.timeline li>div{position:relative;border-left:1px solid var(--border);padding:10px 0 12px 20px;overflow-wrap:anywhere}
+.timeline li>div::before{content:"";position:absolute;left:-5px;top:15px;width:9px;height:9px;border-radius:50%;background:var(--accent)}
+.timeline p{margin:2px 0;color:var(--muted)}
+@media(max-width:640px){.timeline li{grid-template-columns:90px minmax(0,1fr);gap:8px}}

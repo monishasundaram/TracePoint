@@ -10,10 +10,16 @@ export function PageHeader({ title, subtitle, eyebrow = 'Workspace', actions }: 
 }
 
 function valueText(value: unknown): string {
-  if (value === null || value === undefined) return '—';
-  if (typeof value === 'object') return JSON.stringify(value);
+  if (value === null || value === undefined || value === '') return '—';
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  if (typeof value === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(value) && /(Z|\+00:00)$/.test(value)) return `${value.slice(0, 19).replace('T', ' ')} UTC`;
+  if (Array.isArray(value)) return value.length ? value.map(valueText).join(', ') : '—';
+  if (typeof value === 'object') return Object.entries(value).map(([k, v]) => `${k.replaceAll('_', ' ')}: ${valueText(v)}`).join(' · ') || '—';
   return String(value);
 }
+
+// Internal database identifiers are noise on screen; readable display IDs stay.
+const isInternal = (key: string) => key === 'id' || key === 'uploaded_by' || key === 'created_by' || key.endsWith('_id') && key !== 'display_id' && key !== 'evidence_display_id' || key.endsWith('_no');
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -25,11 +31,11 @@ export function ResourceData({ data }: { data: unknown }) {
     if (!rows.length) return <div className="empty-state"><div><strong>No records yet</strong>The API returned an empty result for this view.</div></div>;
     const objects = rows.filter(isRecord);
     if (!objects.length) return <pre className="json-block">{JSON.stringify(rows, null, 2)}</pre>;
-    const keys = Array.from(new Set(objects.flatMap((row) => Object.keys(row)))).slice(0, 8);
+    const keys = Array.from(new Set(objects.flatMap((row) => Object.keys(row)))).filter((key) => !isInternal(key)).slice(0, 8);
     return <div className="data-table-wrap"><table className="data-table"><thead><tr>{keys.map((key) => <th key={key}>{key.replaceAll('_', ' ')}</th>)}</tr></thead><tbody>{objects.map((row, index) => <tr key={String(row.id ?? row.event_id ?? index)}>{keys.map((key) => <td key={key} className={key === 'id' || key.endsWith('_id') || key.includes('sha256') ? 'mono' : ''}>{valueText(row[key])}</td>)}</tr>)}</tbody></table></div>;
   }
   if (!isRecord(data)) return <pre className="json-block">{valueText(data)}</pre>;
-  const entries = Object.entries(data);
+  const entries = Object.entries(data).filter(([key]) => !isInternal(key));
   if (!entries.length) return <div className="empty-state"><div><strong>No data returned</strong>The API response contains no fields.</div></div>;
   return <div className="data-table-wrap"><table className="data-table"><tbody>{entries.map(([key, value]) => <tr key={key}><th>{key.replaceAll('_', ' ')}</th><td className={key === 'id' || key.endsWith('_id') || key.includes('sha256') ? 'mono' : ''}>{valueText(value)}</td></tr>)}</tbody></table></div>;
 }
