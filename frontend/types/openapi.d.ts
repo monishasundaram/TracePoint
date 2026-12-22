@@ -92,6 +92,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dashboard/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Summary */
+        get: operations["summary_api_v1_dashboard_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dashboard/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Activity */
+        get: operations["activity_api_v1_dashboard_activity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users/me": {
         parameters: {
             query?: never;
@@ -1687,6 +1721,57 @@ export interface components {
             prev_hash: string;
             /** Entry Hash */
             entry_hash: string;
+        };
+        /** DashboardActivityDayOut */
+        DashboardActivityDayOut: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Count */
+            count: number;
+        };
+        /** DashboardActivityItemOut */
+        DashboardActivityItemOut: {
+            /** Action */
+            action: string;
+            /**
+             * Occurred At
+             * Format: date-time
+             */
+            occurred_at: string;
+            /**
+             * Investigation Id
+             * Format: uuid
+             */
+            investigation_id: string;
+            /** Case Number */
+            case_number: string;
+            /** Investigation Title */
+            investigation_title: string;
+        };
+        /** DashboardActivityOut */
+        DashboardActivityOut: {
+            /** Recent Activity */
+            recent_activity: components["schemas"]["DashboardActivityItemOut"][];
+            /** Activity By Day */
+            activity_by_day: components["schemas"]["DashboardActivityDayOut"][];
+        };
+        /** DashboardSummaryOut */
+        DashboardSummaryOut: {
+            /** Investigations Total */
+            investigations_total: number;
+            /** Investigations Open */
+            investigations_open: number;
+            /** Investigations Active */
+            investigations_active: number;
+            /** Evidence Total */
+            evidence_total: number;
+            /** Events Total */
+            events_total: number;
+            /** Findings Total */
+            findings_total: number;
         };
         /** EntityCreateIn */
         EntityCreateIn: {
@@ -3319,6 +3404,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    summary_api_v1_dashboard_summary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardSummaryOut"];
+                };
+            };
+        };
+    };
+    activity_api_v1_dashboard_activity_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardActivityOut"];
                 };
             };
         };
